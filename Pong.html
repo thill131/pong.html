@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pong Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            font-family: Arial, sans-serif;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 800px;
+            height: 400px;
+            background: #0f3460;
+            border: 3px solid #e94560;
+            box-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
+        }
+
+        .paddle {
+            position: absolute;
+            width: 10px;
+            height: 80px;
+            background: #00d4ff;
+            border-radius: 5px;
+            box-shadow: 0 0 10px #00d4ff;
+        }
+
+        #leftPaddle {
+            left: 10px;
+            top: 160px;
+        }
+
+        #rightPaddle {
+            right: 10px;
+            top: 160px;
+        }
+
+        #ball {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #ffd60a;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #ffd60a;
+            left: 395px;
+            top: 195px;
+        }
+
+        .center-line {
+            position: absolute;
+            width: 2px;
+            height: 100%;
+            left: 50%;
+            top: 0;
+            background: repeating-linear-gradient(
+                to bottom,
+                #e94560 0px,
+                #e94560 20px,
+                transparent 20px,
+                transparent 40px
+            );
+            transform: translateX(-50%);
+            pointer-events: none;
+        }
+
+        #scoreboard {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            font-size: 32px;
+            color: #ffd60a;
+            font-weight: bold;
+            text-shadow: 0 0 10px #ffd60a;
+            pointer-events: none;
+        }
+
+        #playerScore {
+            margin-left: 100px;
+        }
+
+        #computerScore {
+            margin-right: 100px;
+        }
+
+        .info {
+            color: #00d4ff;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .info p {
+            margin: 5px 0;
+        }
+
+        .controls {
+            color: #ffd60a;
+            text-align: center;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <h1 style="color: #ffd60a; text-shadow: 0 0 10px #ffd60a;">PONG GAME</h1>
+    
+    <div id="gameContainer">
+        <div class="center-line"></div>
+        <div id="scoreboard">
+            <div id="playerScore">0</div>
+            <div id="computerScore">0</div>
+        </div>
+        <div id="leftPaddle" class="paddle"></div>
+        <div id="rightPaddle" class="paddle"></div>
+        <div id="ball"></div>
+    </div>
+
+    <div class="info">
+        <p><strong>Player (Left) vs Computer (Right)</strong></p>
+    </div>
+
+    <div class="controls">
+        <p>🎮 <strong>Controls:</strong></p>
+        <p>🖱️ <strong>Mouse Y-Position:</strong> Move left paddle</p>
+        <p>⬆️ ⬇️ <strong>Arrow Keys:</strong> Move left paddle</p>
+    </div>
+
+    <script>
+        // Game variables
+        const gameContainer = document.getElementById('gameContainer');
+        const leftPaddle = document.getElementById('leftPaddle');
+        const rightPaddle = document.getElementById('rightPaddle');
+        const ball = document.getElementById('ball');
+        const playerScoreDisplay = document.getElementById('playerScore');
+        const computerScoreDisplay = document.getElementById('computerScore');
+
+        // Game dimensions
+        const GAME_WIDTH = 800;
+        const GAME_HEIGHT = 400;
+        const PADDLE_WIDTH = 10;
+        const PADDLE_HEIGHT = 80;
+        const BALL_SIZE = 10;
+        const PADDLE_SPEED = 6;
+        const BALL_SPEED = 5;
+
+        // Game state
+        let playerScore = 0;
+        let computerScore = 0;
+        let gameRunning = true;
+
+        // Paddle positions
+        let leftPaddleY = GAME_HEIGHT / 2 - PADDLE_HEIGHT / 2;
+        let rightPaddleY = GAME_HEIGHT / 2 - PADDLE_HEIGHT / 2;
+
+        // Ball properties
+        let ballX = GAME_WIDTH / 2 - BALL_SIZE / 2;
+        let ballY = GAME_HEIGHT / 2 - BALL_SIZE / 2;
+        let ballSpeedX = BALL_SPEED;
+        let ballSpeedY = BALL_SPEED;
+
+        // Input handling
+        const keys = {};
+        let mouseY = GAME_HEIGHT / 2;
+
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        gameContainer.addEventListener('mousemove', (e) => {
+            const rect = gameContainer.getBoundingClientRect();
+            mouseY = e.clientY - rect.top;
+        });
+
+        // Update player paddle position
+        function updatePlayerPaddle() {
+            // Arrow keys control
+            if (keys['ArrowUp']) {
+                leftPaddleY -= PADDLE_SPEED;
+            }
+            if (keys['ArrowDown']) {
+                leftPaddleY += PADDLE_SPEED;
+            }
+
+            // Mouse control
+            if (mouseY - PADDLE_HEIGHT / 2 > 0 && mouseY - PADDLE_HEIGHT / 2 < GAME_HEIGHT - PADDLE_HEIGHT) {
+                leftPaddleY = mouseY - PADDLE_HEIGHT / 2;
+            }
+
+            // Boundary checking
+            if (leftPaddleY < 0) leftPaddleY = 0;
+            if (leftPaddleY + PADDLE_HEIGHT > GAME_HEIGHT) leftPaddleY = GAME_HEIGHT - PADDLE_HEIGHT;
+        }
+
+        // AI for computer paddle
+        function updateComputerPaddle() {
+            const computerPaddleCenter = rightPaddleY + PADDLE_HEIGHT / 2;
+            const ballCenter = ballY + BALL_SIZE / 2;
+            const difficulty = 0.8; // 0-1, higher = harder
+
+            if (computerPaddleCenter < ballCenter - 35) {
+                rightPaddleY += PADDLE_SPEED * difficulty;
+            } else if (computerPaddleCenter > ballCenter + 35) {
+                rightPaddleY -= PADDLE_SPEED * difficulty;
+            }
+
+            // Boundary checking
+            if (rightPaddleY < 0) rightPaddleY = 0;
+            if (rightPaddleY + PADDLE_HEIGHT > GAME_HEIGHT) rightPaddleY = GAME_HEIGHT - PADDLE_HEIGHT;
+        }
+
+        // Update ball position
+        function updateBall() {
+            ballX += ballSpeedX;
+            ballY += ballSpeedY;
+
+            // Top and bottom wall collision
+            if (ballY <= 0 || ballY + BALL_SIZE >= GAME_HEIGHT) {
+                ballSpeedY = -ballSpeedY;
+                if (ballY <= 0) ballY = 0;
+                if (ballY + BALL_SIZE >= GAME_HEIGHT) ballY = GAME_HEIGHT - BALL_SIZE;
+            }
+
+            // Left paddle collision
+            if (
+                ballSpeedX < 0 &&
+                ballX <= PADDLE_WIDTH + 10 &&
+                ballY + BALL_SIZE >= leftPaddleY &&
+                ballY <= leftPaddleY + PADDLE_HEIGHT
+            ) {
+                ballSpeedX = -ballSpeedX;
+                ballX = PADDLE_WIDTH + 10;
+                // Add angle based on where ball hits paddle
+                const hitPos = (ballY + BALL_SIZE / 2 - leftPaddleY) / PADDLE_HEIGHT;
+                ballSpeedY = (hitPos - 0.5) * 8;
+            }
+
+            // Right paddle collision
+            if (
+                ballSpeedX > 0 &&
+                ballX + BALL_SIZE >= GAME_WIDTH - PADDLE_WIDTH - 10 &&
+                ballY + BALL_SIZE >= rightPaddleY &&
+                ballY <= rightPaddleY + PADDLE_HEIGHT
+            ) {
+                ballSpeedX = -ballSpeedX;
+                ballX = GAME_WIDTH - PADDLE_WIDTH - 10 - BALL_SIZE;
+                // Add angle based on where ball hits paddle
+                const hitPos = (ballY + BALL_SIZE / 2 - rightPaddleY) / PADDLE_HEIGHT;
+                ballSpeedY = (hitPos - 0.5) * 8;
+            }
+
+            // Scoring
+            if (ballX < 0) {
+                computerScore++;
+                resetBall();
+            }
+            if (ballX > GAME_WIDTH) {
+                playerScore++;
+                resetBall();
+            }
+        }
+
+        // Reset ball to center
+        function resetBall() {
+            ballX = GAME_WIDTH / 2 - BALL_SIZE / 2;
+            ballY = GAME_HEIGHT / 2 - BALL_SIZE / 2;
+            ballSpeedX = BALL_SPEED * (Math.random() > 0.5 ? 1 : -1);
+            ballSpeedY = BALL_SPEED * (Math.random() > 0.5 ? 1 : -1);
+        }
+
+        // Update display
+        function updateDisplay() {
+            leftPaddle.style.top = leftPaddleY + 'px';
+            rightPaddle.style.top = rightPaddleY + 'px';
+            ball.style.left = ballX + 'px';
+            ball.style.top = ballY + 'px';
+            playerScoreDisplay.textContent = playerScore;
+            computerScoreDisplay.textContent = computerScore;
+        }
+
+        // Game loop
+        function gameLoop() {
+            if (gameRunning) {
+                updatePlayerPaddle();
+                updateComputerPaddle();
+                updateBall();
+                updateDisplay();
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start the game
+        gameLoop();
+    </script>
+</body>
+</html>
